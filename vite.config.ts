@@ -6,13 +6,18 @@ export default defineConfig({
 	plugins: [
 		sveltekit({
 			compilerOptions: {
-				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+				// Runes mode for the project's own components, whatever libraries use.
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter()
 		})
 	],
+	build: {
+		// Every asset is a file of the forge: the pages' policy allows fonts and styles from
+		// the forge itself, not inlined as data URLs.
+		assetsInlineLimit: 0
+	},
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

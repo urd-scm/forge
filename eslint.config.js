@@ -25,7 +25,10 @@ export default defineConfig(
 		rules: {
 			// typescript-eslint recommends against no-undef in TypeScript projects: the compiler
 			// checks names.
-			'no-undef': 'off'
+			'no-undef': 'off',
+			// The forge has no base path, and every link is made by `href` in `src/lib/paths.ts`,
+			// which encodes repository names and paths that SvelteKit's routes cannot describe.
+			'svelte/no-navigation-without-resolve': 'off'
 		}
 	},
 	{

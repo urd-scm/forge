@@ -17,8 +17,7 @@
  *   Markdown makes: whatever the steps above miss, it drops.
  */
 
-import MarkdownIt from 'markdown-it';
-import type Token from 'markdown-it/lib/token.mjs';
+import MarkdownIt, { type MarkdownIt as Renderer, type Token } from 'markdown-it';
 import sanitizeHtml from 'sanitize-html';
 import { href } from '../paths';
 
@@ -90,8 +89,8 @@ function inlineText(token: Token | undefined): string {
 		.join('');
 }
 
-function makeRenderer(): MarkdownIt {
-	const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
+function makeRenderer(): Renderer {
+	const md = MarkdownIt({ html: false, linkify: true, typographer: false });
 
 	md.core.ruler.push('forge', (state) => {
 		const place = (state.env as { place: Place }).place;
@@ -106,7 +105,7 @@ function makeRenderer(): MarkdownIt {
 				token.attrSet('id', `md-${count === 0 ? base : `${base}-${count}`}`);
 			}
 			if (token.type === 'th_open' || token.type === 'td_open') {
-				const style = token.attrGet('style');
+				const style = attr(token, 'style');
 				if (style) {
 					const align = /text-align:(left|right|center)/.exec(style)?.[1];
 					token.attrs = (token.attrs ?? []).filter(([name]) => name !== 'style');
@@ -122,7 +121,7 @@ function makeRenderer(): MarkdownIt {
 
 	md.renderer.rules.image = (tokens, idx, options, env, self) => {
 		const token = tokens[idx];
-		const src = token.attrGet('src') ?? '';
+		const src = attr(token, 'src') ?? '';
 		const alt = self.renderInlineAsText(token.children ?? [], options, env);
 		if (OUTSIDE.test(src) || src.startsWith('//')) {
 			// An image from elsewhere would be loaded by every reader's browser: a link to it
@@ -138,7 +137,7 @@ function makeRenderer(): MarkdownIt {
 }
 
 function rewriteLink(token: Token, place: Place) {
-	const link = (token.attrGet('href') ?? '').trim();
+	const link = (attr(token, 'href') ?? '').trim();
 	if (link.startsWith('#')) {
 		token.attrSet('href', link.length > 1 ? `#md-${link.slice(1)}` : '#');
 		return;
@@ -164,7 +163,7 @@ function rewriteLink(token: Token, place: Place) {
 }
 
 function rewriteImage(token: Token, place: Place) {
-	const src = (token.attrGet('src') ?? '').trim();
+	const src = (attr(token, 'src') ?? '').trim();
 	if (OUTSIDE.test(src) || src.startsWith('//') || /^data:image\//i.test(src)) return;
 	if (SCHEME.test(src)) {
 		token.attrSet('src', '');
@@ -177,6 +176,12 @@ function rewriteImage(token: Token, place: Place) {
 			? href({ repo: place.repo, view: 'raw', rev: place.rev, path: target.path })
 			: ''
 	);
+}
+
+/** An attribute of a token, as text. */
+function attr(token: Token, name: string): string | null {
+	const value = token.attrGet(name);
+	return value === null ? null : String(value);
 }
 
 function removeAttr(token: Token, name: string) {
