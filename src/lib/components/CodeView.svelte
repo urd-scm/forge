@@ -1,28 +1,44 @@
 <!--
 	A file's lines, numbered: each number is a link to its line (#L12), which the page
-	marks when it is the target. The rows are styled from the wrapper, so that thousands of
-	lines carry no more markup than they need.
+	marks when it is the target.
+
+	Lines are blocks, not table rows, in chunks of a hundred that the browser lays out and
+	paints only when they come near the screen (`content-visibility: auto`): a file of
+	thousands of lines costs little more to open than one of a hundred. Finding text in the
+	page and following a line's link still reach every line.
 -->
 <script lang="ts">
 	let { lines }: { lines: string[] } = $props();
+
+	const CHUNK = 100;
+	const chunks = $derived(
+		Array.from({ length: Math.ceil(lines.length / CHUNK) }, (_, c) => c * CHUNK)
+	);
+	// The width of the numbers' column, in digits.
+	const digits = $derived(Math.min(Math.max(String(lines.length).length, 4), 7));
 </script>
 
 <!-- The lines come from the server's highlighter: every character of the code is escaped
 	there, and the only markup is a span with classes. -->
 <!-- eslint-disable svelte/no-at-html-tags -->
-<div class="code">
-	<table>
-		<tbody>
-			{#each lines as line, i (i)}
-				<!-- prettier-ignore -->
-				<tr id="L{i + 1}"><td class="n"><a href="#L{i + 1}">{i + 1}</a></td><td class="l">{@html line}</td></tr>
-			{/each}
-		</tbody>
-	</table>
+<div class="code digits-{digits}">
+	<div class="lines">
+		{#each chunks as start (start)}
+			<div class="chunk">
+				{#each lines.slice(start, start + CHUNK) as line, i (i)}
+					{const n = $derived(start + i + 1)}
+					<!-- prettier-ignore -->
+					<div class="row" id="L{n}"><a class="n" href="#L{n}">{n}</a><span class="l">{@html line}</span></div>
+				{/each}
+			</div>
+		{/each}
+	</div>
 </div>
 
 <style>
 	.code {
+		--row: 1.5rem;
+		--digits: 4ch;
 		overflow-x: auto;
 		background: var(--surface);
 		border: 1px solid var(--line);
@@ -30,50 +46,58 @@
 		border-radius: 0 0 var(--radius) var(--radius);
 		font-family: var(--font-code);
 		font-size: 0.8125rem;
-		line-height: 1.6;
+		line-height: var(--row);
 		font-variant-ligatures: none;
 		tab-size: 4;
 	}
-	.code :global(table) {
-		border-collapse: collapse;
+	.digits-5 {
+		--digits: 5ch;
+	}
+	.digits-6 {
+		--digits: 6ch;
+	}
+	.digits-7 {
+		--digits: 7ch;
+	}
+	.lines {
+		width: max-content;
 		min-width: 100%;
+		padding: var(--space-2) 0;
 	}
-	.code :global(td) {
-		padding: 0;
-		vertical-align: top;
+	.chunk {
+		content-visibility: auto;
+		contain-intrinsic-size: auto calc(100 * var(--row));
 	}
-	.code :global(.n) {
-		position: sticky;
-		left: 0;
-		background: var(--surface);
-		text-align: right;
-		user-select: none;
-		width: 1%;
-		border-right: 1px solid var(--line);
+	/* The last chunk, shorter than the others, is laid out as it is. */
+	.chunk:last-child {
+		content-visibility: visible;
 	}
-	.code :global(.n a) {
-		display: block;
+	.row {
+		display: flex;
+		min-height: var(--row);
+	}
+	.n {
+		flex: none;
+		box-sizing: content-box;
+		width: var(--digits);
 		padding: 0 var(--space-3) 0 var(--space-4);
+		text-align: right;
 		color: var(--muted);
+		user-select: none;
+		border-right: 1px solid var(--line);
+		text-decoration: none;
 	}
-	.code :global(.n a:hover) {
+	.n:hover {
 		color: var(--link);
 	}
-	.code :global(.l) {
+	.l {
 		white-space: pre;
 		padding: 0 var(--space-4);
 	}
-	.code :global(tr:first-child td) {
-		padding-top: var(--space-2);
-	}
-	.code :global(tr:last-child td) {
-		padding-bottom: var(--space-2);
-	}
-	.code :global(tr:target),
-	.code :global(tr:target .n) {
+	.row:target {
 		background: var(--target-bg);
 	}
-	.code :global(tr:target .n) {
+	.row:target .n {
 		box-shadow: inset -3px 0 0 var(--strand-amber);
 	}
 </style>

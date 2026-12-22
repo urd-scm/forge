@@ -68,6 +68,14 @@
 		<div class="hunks">
 			<table>
 				<colgroup><col class="cn" /><col class="cn" /><col class="cs" /><col /></colgroup>
+				<thead class="visually-hidden">
+					<tr>
+						<th scope="col">Line before</th>
+						<th scope="col">Line after</th>
+						<th scope="col">Change</th>
+						<th scope="col">Text</th>
+					</tr>
+				</thead>
 				{#each file.hunks as hunk, h (h)}
 					<tbody>
 						<tr class="h"><td colspan="4">{hunk.header}</td></tr>
@@ -90,6 +98,9 @@
 		margin-bottom: var(--space-4);
 		overflow: hidden;
 		scroll-margin-top: var(--space-4);
+		/* Laid out and painted only near the screen: a changeset of many files opens fast. */
+		content-visibility: auto;
+		contain-intrinsic-size: auto 16rem;
 	}
 	header {
 		display: flex;

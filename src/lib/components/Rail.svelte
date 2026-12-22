@@ -62,7 +62,7 @@
 			<a
 				class="id mono"
 				href={href({ repo, view: 'changeset', rev: c.id })}
-				aria-label="Changeset {c.id}"
+				title="Changeset {c.id}"
 			>
 				{shortId(c.id)}
 			</a>

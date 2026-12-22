@@ -235,6 +235,7 @@
 	}
 	.toc a {
 		font-family: var(--font-code);
+		line-height: 1.5rem;
 		overflow-wrap: anywhere;
 		flex: 1 1 auto;
 		min-width: 0;
