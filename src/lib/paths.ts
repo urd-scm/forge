@@ -82,6 +82,25 @@ export function crumbs(path: string): { name: string; path: string }[] {
 	return names.map((name, i) => ({ name, path: names.slice(0, i + 1).join('/') }));
 }
 
+/**
+ * The revision that names a ref in a URL: its bare name (`main`), unless Urd would read the
+ * name as something else first (the start of an id, `~N`, a kind before `#`, `@`) or a tag
+ * has the name too (`tagged`), in which case `ref#name`.
+ */
+export function refRevision(name: string, tagged = false): string {
+	return mayBeBare(name) && !tagged ? name : `ref#${name}`;
+}
+
+/** Whether Urd reads a name alone as a ref's or a tag's name, and as nothing else. */
+export function mayBeBare(name: string): boolean {
+	return !/^[0-9a-fA-F]{4,64}$/.test(name) && !/[#~]/.test(name) && name !== '@';
+}
+
+/** The revision that names a tag in a URL: always `tag#name`, as a ref's name comes first. */
+export function tagRevision(name: string): string {
+	return `tag#${name}`;
+}
+
 /** The URL of a location. */
 export function href(location: Location): string {
 	const repo = location.repo.split('/').map(encodeSegment).join('/');

@@ -57,6 +57,8 @@ export interface ReadmeView {
 /** A ref or a tag, and the changeset it names. */
 export interface NamedView {
 	name: string;
+	/** The revision that names it in a URL. */
+	rev: string;
 	changeset: ChangesetView | null;
 	/** The id it names, in hex, even if the changeset could not be read. */
 	id: string;

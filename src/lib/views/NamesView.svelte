@@ -10,7 +10,6 @@
 	const tags = $derived(page.kind === 'tags');
 	const title = $derived(tags ? 'Tags' : 'Refs');
 	const self = $derived(href({ repo: page.repo, view: page.kind }));
-	const revOf = (name: string) => (tags ? `tag#${name}` : `ref#${name}`);
 </script>
 
 <svelte:head>
@@ -41,15 +40,12 @@
 			{#each page.rows as row (row.name)}
 				<tr>
 					<td class="name">
-						<a
-							class="mono"
-							href={href({ repo: page.repo, view: 'tree', rev: revOf(row.name), path: '' })}
-						>
+						<a class="mono" href={href({ repo: page.repo, view: 'tree', rev: row.rev, path: '' })}>
 							{row.name}
 						</a>
 						<a
 							class="history"
-							href={href({ repo: page.repo, view: 'log', rev: revOf(row.name), path: '' })}
+							href={href({ repo: page.repo, view: 'log', rev: row.rev, path: '' })}
 						>
 							history
 						</a>

@@ -12,7 +12,17 @@ import { changeLabel, isPageOmission, nextDiffAfter, numberLines, omittedText } 
 import { formatBytes, formatCount, isFullId, plural, summary } from '../format';
 import { fromHex, toHex } from '../hex';
 import { imageType, languageOf } from '../language';
-import { baseName, href, joinPath, parent, type Location, type PathView } from '../paths';
+import {
+	baseName,
+	href,
+	joinPath,
+	parent,
+	mayBeBare,
+	refRevision,
+	tagRevision,
+	type Location,
+	type PathView
+} from '../paths';
 import type {
 	At,
 	ChangesetView,
@@ -201,12 +211,29 @@ function bytes(hex: string): Uint8Array {
  * repository without refs.
  */
 export async function defaultRevision(c: Clients): Promise<{ rev: string; id: string } | null> {
-	const main = await c.view.resolve({ revision: 'ref#main' });
-	if (main.outcome.case === 'changeset') return { rev: 'main', id: main.outcome.value.hex };
+	const [main, tagged] = await Promise.all([
+		c.view.resolve({ revision: 'ref#main' }),
+		taggedNames(c, ['main'])
+	]);
+	if (main.outcome.case === 'changeset') {
+		return { rev: refRevision('main', tagged.has('main')), id: main.outcome.value.hex };
+	}
 	const refs = await c.repo.refs({ limit: 1n });
 	const first = refs.refs[0];
 	if (!first?.ref) return null;
-	return { rev: first.name, id: toHex(first.ref.head) };
+	const firstTagged = await taggedNames(c, [first.name]);
+	return { rev: refRevision(first.name, firstTagged.has(first.name)), id: toHex(first.ref.head) };
+}
+
+/**
+ * Which of the names of refs a tag has too: a ref named in a URL by its bare name must not
+ * be one of them, or the URL would name two changesets. Only the names a URL could hold
+ * bare are asked about, each with one small call.
+ */
+async function taggedNames(c: Clients, names: string[]): Promise<Set<string>> {
+	const asked = names.filter(mayBeBare);
+	const answers = await Promise.all(asked.map((name) => c.repo.tag({ name })));
+	return new Set(asked.filter((_, i) => answers[i].tag !== undefined));
 }
 
 /** The README of a listing, if it has one, rendered. */
@@ -261,6 +288,10 @@ export async function home(repo: string) {
 			c.repo.tagChangesets({ limit: 12n }),
 			readChangeset(c, start.id)
 		]);
+		const tagged = await taggedNames(
+			c,
+			refs.refs.map((r) => r.name)
+		);
 		const entries = listing.listing?.entries ?? [];
 		return {
 			kind: 'home' as const,
@@ -272,9 +303,17 @@ export async function home(repo: string) {
 			readme: await readme(c, repo, start.rev, '', entries),
 			history: history.changesets.map(changesetView),
 			historyMore: history.rest !== undefined,
-			refs: refs.refs.map((r) => ({ name: r.name, id: toHex(r.ref?.head ?? new Uint8Array()) })),
+			refs: refs.refs.map((r) => ({
+				name: r.name,
+				rev: refRevision(r.name, tagged.has(r.name)),
+				id: toHex(r.ref?.head ?? new Uint8Array())
+			})),
 			refsMore: refs.more,
-			tags: tags.tags.map((t) => ({ name: t.name, id: toHex(t.changeset) })),
+			tags: tags.tags.map((t) => ({
+				name: t.name,
+				rev: tagRevision(t.name),
+				id: toHex(t.changeset)
+			})),
 			tagsMore: tags.more
 		};
 	});
@@ -562,9 +601,16 @@ export async function refs(repo: string, after: string | null) {
 	return reading(repo, async () => {
 		const page = await c.repo.refs({ after: after ?? undefined, limit: BigInt(NAMES_PAGE) });
 		const ids = page.refs.map((r) => toHex(r.ref?.head ?? new Uint8Array()));
-		const found = await changesetsOf(c, ids);
+		const [found, tagged] = await Promise.all([
+			changesetsOf(c, ids),
+			taggedNames(
+				c,
+				page.refs.map((r) => r.name)
+			)
+		]);
 		const rows: NamedView[] = page.refs.map((r, i) => ({
 			name: r.name,
+			rev: refRevision(r.name, tagged.has(r.name)),
 			id: ids[i],
 			changeset: found.get(ids[i]) ?? null
 		}));
@@ -590,6 +636,7 @@ export async function tags(repo: string, after: string | null) {
 		const found = await changesetsOf(c, ids);
 		const rows: NamedView[] = page.tags.map((t, i) => ({
 			name: t.name,
+			rev: tagRevision(t.name),
 			id: ids[i],
 			changeset: found.get(ids[i]) ?? null
 		}));
