@@ -38,7 +38,8 @@ of [urd-scm/urd](https://github.com/urd-scm/urd):
 cargo build --release -p urdd -p urd-cli --manifest-path ../urd/Cargo.toml --target-dir .urd-target
 ```
 
-Then install, make the fixture (a data folder of `urdd` with three repositories), and serve it:
+Then install, make the fixture (a data folder of `urdd` with three repositories, and a read
+token minted on its key), and serve it:
 
 ```sh
 npm ci

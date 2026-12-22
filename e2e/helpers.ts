@@ -1,8 +1,12 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-/** The token of `e2e/forge.config.json`, which no response may carry. */
-export const TOKEN = 'e2e-read-token-that-no-page-shows';
+/** The token `e2e/forge.config.json` reads with, which the fixture mints: no response may carry it. */
+export const TOKEN = readFileSync(
+	new URL('../.fixture/forge.token', import.meta.url),
+	'utf8'
+).trim();
 
 /** What a page did that it must not: dialogs opened, errors thrown, policies broken. */
 export interface Watch {
