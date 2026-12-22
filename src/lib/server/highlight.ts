@@ -139,6 +139,11 @@ function tokenClass(color: string | undefined, fontStyle: number | undefined): s
 	return classes.join(' ');
 }
 
+/** The languages whose grammars have read a first text without a time limit. */
+const warmed = new Set<Language>();
+/** How much of a first text is read without a time limit. */
+const WARM_CHARS = 4000;
+
 /** The highlighted lines of a text, as HTML; plain lines for a language of null. */
 export async function highlight(text: string, language: Language | null): Promise<string[]> {
 	if (language === null) return plainLines(text);
@@ -148,8 +153,20 @@ export async function highlight(text: string, language: Language | null): Promis
 	} catch {
 		return plainLines(text);
 	}
-	const source = text.endsWith('\n') ? text.slice(0, -1) : text;
-	const tokens = core.codeToTokensBase(source.replace(/\r\n/g, '\n'), {
+	const source = (text.endsWith('\n') ? text.slice(0, -1) : text).replace(/\r\n/g, '\n');
+	if (!warmed.has(language)) {
+		// The first lines a grammar reads compile most of its patterns, which can take longer
+		// than a line may (half a second): they would show without colours. They are read once
+		// without a limit, before the file is read with one.
+		core.codeToTokensBase(source.slice(0, WARM_CHARS), {
+			lang: language,
+			theme: 'urd',
+			tokenizeMaxLineLength: MAX_LINE_LENGTH,
+			tokenizeTimeLimit: 0
+		});
+		warmed.add(language);
+	}
+	const tokens = core.codeToTokensBase(source, {
 		lang: language,
 		theme: 'urd',
 		tokenizeMaxLineLength: MAX_LINE_LENGTH
