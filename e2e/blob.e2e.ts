@@ -5,7 +5,7 @@ test('a source is highlighted, its lines numbered and each one linked', async ({
 	const seen = watch(page);
 	await page.goto('/fixture/blob/main/src/big.rs');
 	await expect(page.locator('main header')).toContainText('rust');
-	const rows = page.locator('.code tr');
+	const rows = page.locator('.code .row');
 	await expect(rows).toHaveCount(1999);
 	await expect(page.locator('.code .tk-keyword').first()).toBeVisible();
 	// A comment holds `<tag>`: shown as text.
@@ -48,7 +48,7 @@ test('a file too large to show says how large it is and what the forge shows', a
 
 test('a long file is shown whole', async ({ page }) => {
 	await page.goto('/fixture/blob/main/assets/numbers.txt');
-	await expect(page.locator('.code tr')).toHaveCount(12000);
+	await expect(page.locator('.code .row')).toHaveCount(12000);
 	await expect(page.locator('#L12000')).toContainText('11999');
 });
 
@@ -67,7 +67,7 @@ test('a symbolic link names its target', async ({ page }) => {
 test('a file that is not UTF-8 is shown, and says so', async ({ page }) => {
 	await page.goto('/fixture/blob/main/hostile/latin1.txt');
 	await expect(page.locator('main')).toContainText('not UTF-8');
-	await expect(page.locator('.code tr')).toHaveCount(2);
+	await expect(page.locator('.code .row')).toHaveCount(2);
 });
 
 test('an HTML file and a README are shown as code on their own pages', async ({ page }) => {
@@ -76,7 +76,7 @@ test('an HTML file and a README are shown as code on their own pages', async ({ 
 	await expect(page.locator('.code')).toContainText('<script>alert("html")</script>');
 	await expectInert(page, seen);
 	await page.goto('/fixture/blob/main/README.md');
-	await expect(page.locator('.code tr').first()).toHaveText(/# Fixture/);
+	await expect(page.locator('.code .row').first()).toHaveText(/# Fixture/);
 });
 
 test('a file at an older revision shows what it held then', async ({ page }) => {

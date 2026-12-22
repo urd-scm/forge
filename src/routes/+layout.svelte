@@ -3,6 +3,9 @@
 	import '@fontsource-variable/jetbrains-mono';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	// The Latin files of the two fonts, asked for with the page rather than after its styles.
+	import uiFont from '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2?url';
+	import codeFont from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 	import Lockup from '#lib/components/Lockup.svelte';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
@@ -19,6 +22,8 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} type="image/svg+xml" />
+	<link rel="preload" href={uiFont} as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href={codeFont} as="font" type="font/woff2" crossorigin="anonymous" />
 </svelte:head>
 
 <a class="skip" href="#main">Skip to content</a>
