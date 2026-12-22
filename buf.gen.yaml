@@ -1,0 +1,15 @@
+# The client of Urd's API, generated from the protocol's definitions at one commit of
+# urd-scm/urd. To move to another commit, change `ref`, run `npm run gen`, and commit what
+# changes under src/lib/gen. CI builds the server it tests against from the same commit.
+version: v2
+inputs:
+  - git_repo: https://github.com/urd-scm/urd.git
+    ref: 6abf1d30451620a27672adec236b395af5ed19c1
+    subdir: crates/urd-proto
+plugins:
+  - local: protoc-gen-es
+    out: src/lib/gen
+    opt:
+      - target=ts
+      - import_extension=js
+clean: true
