@@ -10,6 +10,7 @@ import { isBinary } from '#lib/content.ts';
 import { imageType } from '#lib/language.ts';
 import { parseLocation } from '#lib/paths.ts';
 import { config } from '#lib/server/config.ts';
+import { compressed } from '#lib/server/compress.ts';
 import { raw } from '#lib/server/pages.ts';
 
 /**
@@ -85,7 +86,9 @@ async function serveRaw(location: Parameters<typeof raw>[0], request: Request): 
 	} else {
 		headers['content-type'] = 'text/plain; charset=utf-8';
 	}
-	if (request.headers.get('if-none-match') === etag) {
+	// A compressed answer carries the tag weakened (W/"…"): it names the same bytes.
+	const asked = (request.headers.get('if-none-match') ?? '').split(',').map((t) => t.trim());
+	if (asked.includes(etag) || asked.includes(`W/${etag}`) || asked.includes('*')) {
 		return new Response(null, { status: 304, headers });
 	}
 	return new Response(file.content as Uint8Array<ArrayBuffer>, { headers });
@@ -95,18 +98,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const theme = event.cookies.get('theme');
 	event.locals.theme = theme === 'light' || theme === 'dark' ? theme : null;
 
+	const accepted = event.request.headers.get('accept-encoding');
 	if (event.request.method === 'GET' || event.request.method === 'HEAD') {
 		const location = parseLocation(
 			event.url.pathname,
 			config().repositories.map((r) => r.name)
 		);
 		if (location?.view === 'raw') {
-			return setHeaders(await serveRaw(location, event.request), RAW_POLICY);
+			const response = setHeaders(await serveRaw(location, event.request), RAW_POLICY);
+			return compressed(response, event.request.method, accepted);
 		}
 	}
 
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%forge.theme%', event.locals.theme ?? 'system')
 	});
-	return setHeaders(response, PAGE_POLICY);
+	return compressed(setHeaders(response, PAGE_POLICY), event.request.method, accepted);
 };
