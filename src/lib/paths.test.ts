@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { crumbs, href, joinPath, parent, parseLocation, splitPath, validPath } from './paths';
+import {
+	crumbs,
+	href,
+	joinPath,
+	parent,
+	parseLocation,
+	splitPath,
+	validPath,
+	refRevision,
+	tagRevision
+} from './paths';
 
 const repos = ['urd', 'team/app', 'team', 'tree'];
 
@@ -208,5 +218,32 @@ describe('paths', () => {
 			{ name: 'b', path: 'a/b' },
 			{ name: 'c', path: 'a/b/c' }
 		]);
+	});
+});
+
+describe('refRevision and tagRevision', () => {
+	it('keep a ref by its bare name when nothing else would be read in it', () => {
+		expect(refRevision('main')).toBe('main');
+		expect(refRevision('feature/nested-name')).toBe('feature/nested-name');
+		expect(refRevision('release-1.0')).toBe('release-1.0');
+	});
+
+	it('name a ref explicitly when its name could be read as an id, an operator or a kind', () => {
+		// Four to sixty-four hex digits are the start of an id before they are a ref.
+		expect(refRevision('cafe')).toBe('ref#cafe');
+		expect(refRevision('deadbeef')).toBe('ref#deadbeef');
+		expect(refRevision('abc')).toBe('abc');
+		expect(refRevision('work~2')).toBe('ref#work~2');
+		expect(refRevision('git#main')).toBe('ref#git#main');
+		expect(refRevision('@')).toBe('ref#@');
+	});
+
+	it('name a ref explicitly when a tag has its name too', () => {
+		expect(refRevision('both', true)).toBe('ref#both');
+		expect(refRevision('both', false)).toBe('both');
+	});
+
+	it('always name a tag as one: a ref of the same name would come first', () => {
+		expect(tagRevision('v1.0')).toBe('tag#v1.0');
 	});
 });

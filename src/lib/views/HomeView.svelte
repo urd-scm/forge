@@ -80,7 +80,7 @@
 						<li>
 							<a
 								class="mono"
-								href={href({ repo: page.repo, view: 'tree', rev: ref.name, path: '' })}
+								href={href({ repo: page.repo, view: 'tree', rev: ref.rev, path: '' })}
 							>
 								{ref.name}
 							</a>
@@ -102,7 +102,12 @@
 							<li>
 								<a
 									class="mono"
-									href={href({ repo: page.repo, view: 'tree', rev: `tag#${tag.name}`, path: '' })}
+									href={href({
+										repo: page.repo,
+										view: 'tree',
+										rev: tag.rev,
+										path: ''
+									})}
 								>
 									{tag.name}
 								</a>
