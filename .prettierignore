@@ -13,3 +13,5 @@ bun.lockb
 /.urd-target/
 /.fixture/
 /.scratch/
+/.urd-src/
+/.urd-bin/

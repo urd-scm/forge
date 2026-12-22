@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types, lint, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The generated client is Urd's protocol at the pinned commit
+        run: |
+          npm run gen
+          git diff --exit-code -- src/lib/gen
+      - run: npm run check
+      - run: npm run lint
+      - run: npm run test:unit -- --run
+
+  e2e:
+    name: End to end, against urdd
+    runs-on: ubuntu-latest
+    env:
+      URD_BIN: .urd-bin
+    steps:
+      - uses: actions/checkout@v7
+      - name: The commit of Urd the client is generated from
+        id: urd
+        run: |
+          echo "commit=$(sed -n 's/^ *ref: *//p' buf.gen.yaml)" >> "$GITHUB_OUTPUT"
+      - name: Urd's binaries, built once per commit
+        id: binaries
+        uses: actions/cache@v6
+        with:
+          path: .urd-bin
+          key: urd-bin-${{ runner.os }}-${{ steps.urd.outputs.commit }}
+      - if: steps.binaries.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: urd-scm/urd
+          ref: ${{ steps.urd.outputs.commit }}
+          path: .urd-src
+      - if: steps.binaries.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.binaries.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .urd-src -> ../.urd-target
+      - name: Build urdd and urd
+        if: steps.binaries.outputs.cache-hit != 'true'
+        run: |
+          cargo build --release --locked -p urdd -p urd-cli \
+            --manifest-path .urd-src/Cargo.toml --target-dir .urd-target
+          mkdir -p .urd-bin
+          cp .urd-target/release/urdd .urd-target/release/urd .urd-bin/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run fixture
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

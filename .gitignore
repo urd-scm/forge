@@ -33,3 +33,6 @@ test-results
 # Playwright
 /playwright-report
 /blob-report
+# Urd's sources and binaries, as CI fetches and builds them
+/.urd-src
+/.urd-bin
