@@ -296,13 +296,18 @@ commit('Change main while the feature is made');
 clock += 3600;
 git('merge', '--quiet', '--no-ff', '-m', 'Merge the feature', 'feature/nested-name');
 
-// 9. A long history on one file, for pages of history.
+// 9. A folder of 1,001 files, more than a page of a listing and of a diff holds.
+for (let n = 0; n <= 1000; n++)
+	write(`notes/note-${String(n).padStart(4, '0')}.txt`, `Note ${n}.\n`);
+commit('Add a thousand and one notes');
+
+// 10. A long history on one file, for pages of history.
 for (let i = 1; i <= 120; i++) {
 	write('counter.txt', `${i}\n`);
 	commit(`Count to ${i}`);
 }
 
-// 10. An annotated tag whose message holds markup, and a last change of the README.
+// 11. An annotated tag whose message holds markup, and a last change of the README.
 clock += 3600;
 git('tag', '-a', 'v1.0', '-m', 'Version 1.0 <script>alert("tag")</script>');
 write(
@@ -310,6 +315,10 @@ write(
 	'# Fixture\n\nThe [guide](guide/introduction.md) moved.\n\n![The braid](assets/logo.png)\n'
 );
 commit('Point the README at the guide that moved');
+
+// 12. A branch and a tag of the same name, which a revision cannot tell apart.
+git('branch', 'both', 'v0.1');
+git('tag', 'both', 'main~1');
 
 // ------------------------------------------------------------------------------------------
 // Imported into Urd, and served.

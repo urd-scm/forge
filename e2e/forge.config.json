@@ -1,0 +1,10 @@
+{
+	"server": "http://127.0.0.1:7790",
+	"token": "e2e-read-token-that-no-page-shows",
+	"repositories": [
+		{ "name": "fixture", "description": "Hostile content, binary files, a merge, refs and tags" },
+		{ "name": "team/app", "description": "The same history, under a name with a slash" },
+		{ "name": "empty", "description": "A repository without history" },
+		{ "name": "missing", "description": "Listed here, absent from the server" }
+	]
+}
