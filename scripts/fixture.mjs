@@ -15,7 +15,8 @@
 // - `empty`: a repository without history.
 //
 // The binaries come from `URD_BIN` (default `.urd-target/release`). The folder also gets
-// `forge.config.json`, the forge's configuration for that server.
+// `forge.token`, a read token of the server for every repository, minted on its key, and
+// `forge.config.json`, the forge's configuration for that server, which reads with it.
 
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -337,11 +338,32 @@ for (const name of ['fixture', 'team/app']) {
 }
 execFileSync(urdd, ['repo', 'create', 'empty', '--dir', data], { stdio: 'inherit' });
 
+const token = execFileSync(
+	urdd,
+	[
+		'token',
+		'mint',
+		'--user',
+		'forge',
+		'--repo',
+		'*',
+		'--op',
+		'read',
+		'--ttl',
+		'30d',
+		'--dir',
+		data
+	],
+	{ encoding: 'utf8' }
+).trim();
+writeFileSync(join(out, 'forge.token'), token + '\n', { mode: 0o600 });
+
 writeFileSync(
 	join(out, 'forge.config.json'),
 	JSON.stringify(
 		{
 			server: `http://127.0.0.1:${port}`,
+			tokenFile: 'forge.token',
 			repositories: [
 				{ name: 'fixture', description: 'Hostile content, binary files, a merge, refs and tags' },
 				{ name: 'team/app', description: 'The same history, under a name with a slash' },

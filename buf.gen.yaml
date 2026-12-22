@@ -4,7 +4,7 @@
 version: v2
 inputs:
   - git_repo: https://github.com/urd-scm/urd.git
-    ref: 6abf1d30451620a27672adec236b395af5ed19c1
+    ref: 9e863095c93583fdd9819fbf03b41b888f6009fd
     subdir: crates/urd-proto
 plugins:
   - local: protoc-gen-es
