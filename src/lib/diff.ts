@@ -96,6 +96,8 @@ export function omittedText(omitted: Omitted, limits: DiffLimits | undefined): s
 			return `Not shown on this page, which holds ${n(limits?.lines)} lines of changes, the most for a page.`;
 		case Omitted.PAGE_BYTES:
 			return `Not compared on this page, which read ${formatBytes(limits?.bytes ?? 0n)} of contents, the most for a page.`;
+		case Omitted.RESTRICTED:
+			return 'In a restricted region: not shown.';
 		default:
 			return 'Not shown.';
 	}

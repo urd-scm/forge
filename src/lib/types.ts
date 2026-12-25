@@ -43,6 +43,11 @@ export interface EntryView {
 	files: number;
 	/** For a directory, the directories inside it at any depth. */
 	dirs: number;
+	/**
+	 * For the folder of a region the forge does not read, the region's id; null for any
+	 * other entry.
+	 */
+	restricted: string | null;
 }
 
 /** A README rendered. */
@@ -79,7 +84,12 @@ export type FileDisplay =
 	| { kind: 'binary' }
 	| { kind: 'large'; limit: number }
 	| { kind: 'link'; target: string }
-	| { kind: 'empty' };
+	| { kind: 'empty' }
+	/**
+	 * In a region the forge does not read: the region the server named, and its folder;
+	 * null if the map no longer has it.
+	 */
+	| { kind: 'restricted'; region: string; folder: string | null };
 
 /** A file at a revision. */
 export interface FileView {

@@ -51,6 +51,17 @@
 		<a href={href({ ...location, view: 'log' })}>History of this folder</a>
 	</p>
 </div>
+{#if page.restricted}
+	<p>
+		This folder is in the restricted region <span class="mono">{page.restricted.region}</span>: the
+		names and sizes of its files are shown, not their contents.
+		{#if page.restricted.folder !== page.path}<a
+				href={href({ ...location, path: page.restricted.folder })}
+			>
+				The folder of the region
+			</a>.{/if}
+	</p>
+{/if}
 {#if page.after !== null}
 	<p class="paging">
 		Entries after <span class="mono">{page.after}</span>.
