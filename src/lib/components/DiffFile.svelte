@@ -25,6 +25,18 @@
 	} = $props();
 
 	const kindName = { file: 'file', exec: 'executable', link: 'symbolic link', dir: 'folder' };
+
+	/** The kind and size of each side of a file, as an omission names them. */
+	function sides(file: FileDiffView): string {
+		const named: string[] = [];
+		if (file.before) {
+			named.push(`${kindName[file.before.kind]}, ${formatBytes(file.before.size)} before`);
+		}
+		if (file.after) {
+			named.push(`${kindName[file.after.kind]}, ${formatBytes(file.after.size)} after`);
+		}
+		return named.join('; ');
+	}
 </script>
 
 <section class="file {file.change}" id={file.anchor} aria-labelledby="{file.anchor}-path">
@@ -53,8 +65,7 @@
 	{#if file.omitted}
 		<p class="omitted">
 			{file.omitted}
-			{#if file.before}{kindName[file.before.kind]}, {formatBytes(file.before.size)} before{/if}{#if file.before && file.after};
-			{/if}{#if file.after}{kindName[file.after.kind]}, {formatBytes(file.after.size)} after{/if}.
+			{sides(file)}.
 			{#if file.onNextPage && nextPage}<a href={nextPage}>
 					Show its changes on the next page
 				</a>.{/if}
