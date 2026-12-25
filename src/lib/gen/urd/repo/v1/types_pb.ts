@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file urd/repo/v1/types.proto.
  */
 export const file_urd_repo_v1_types: GenFile = /*@__PURE__*/
-  fileDesc("Chd1cmQvcmVwby92MS90eXBlcy5wcm90bxILdXJkLnJlcG8udjEiBwoFRW1wdHkiNQoLQ29udGVudEluZm8SDAoEc2l6ZRgBIAEoBBIQCgNnaXQYAiABKAxIAIgBAUIGCgRfZ2l0IjgKCVdvcmtzcGFjZRIRCgRoZWFkGAEgASgMSACIAQESDwoHdmVyc2lvbhgCIAEoBEIHCgVfaGVhZCItCghSZWZSdWxlcxIhCgVtb3ZlcxgBIAEoDjISLnVyZC5yZXBvLnYxLk1vdmVzIkoKA1JlZhIMCgRoZWFkGAEgASgMEiQKBXJ1bGVzGAIgASgLMhUudXJkLnJlcG8udjEuUmVmUnVsZXMSDwoHdmVyc2lvbhgDIAEoBCouCgVNb3ZlcxIRCg1NT1ZFU19GT1JXQVJEEAASEgoOTU9WRVNfQU5ZV0hFUkUQAWIGcHJvdG8z");
+  fileDesc("Chd1cmQvcmVwby92MS90eXBlcy5wcm90bxILdXJkLnJlcG8udjEiBwoFRW1wdHkiNQoLQ29udGVudEluZm8SDAoEc2l6ZRgBIAEoBBIQCgNnaXQYAiABKAxIAIgBAUIGCgRfZ2l0IjgKCVdvcmtzcGFjZRIRCgRoZWFkGAEgASgMSACIAQESDwoHdmVyc2lvbhgCIAEoBEIHCgVfaGVhZCKwAQoNV29ya3NwYWNlSW5mbxIRCgRoZWFkGAEgASgMSACIAQESDwoHdmVyc2lvbhgCIAEoBBISCgVvd25lchgDIAEoCUgBiAEBEhEKBGJhc2UYBCABKAxIAogBARIRCgRtYWRlGAUgASgDSAOIAQESEgoFbW92ZWQYBiABKANIBIgBAUIHCgVfaGVhZEIICgZfb3duZXJCBwoFX2Jhc2VCBwoFX21hZGVCCAoGX21vdmVkIvEBCg1Xb3Jrc3BhY2VNb3ZlEg8KB3ZlcnNpb24YASABKAQSEwoGYmVmb3JlGAIgASgMSACIAQESEgoFYWZ0ZXIYAyABKAxIAYgBARIOCgZtaWxsaXMYBCABKAMSIQoFY2F1c2UYBSABKA4yEi51cmQucmVwby52MS5DYXVzZRIPCgJieRgGIAEoCUgCiAEBEhUKCHByZXZpb3VzGAcgASgESAOIAQESFQoIcmVzdG9yZWQYCCABKARIBIgBAUIJCgdfYmVmb3JlQggKBl9hZnRlckIFCgNfYnlCCwoJX3ByZXZpb3VzQgsKCV9yZXN0b3JlZCItCghSZWZSdWxlcxIhCgVtb3ZlcxgBIAEoDjISLnVyZC5yZXBvLnYxLk1vdmVzIkoKA1JlZhIMCgRoZWFkGAEgASgMEiQKBXJ1bGVzGAIgASgLMhUudXJkLnJlcG8udjEuUmVmUnVsZXMSDwoHdmVyc2lvbhgDIAEoBCpoCgVDYXVzZRIVChFDQVVTRV9VTlNQRUNJRklFRBAAEg4KCkNBVVNFX01BREUQARIRCg1DQVVTRV9DUkVBVEVEEAISEgoOQ0FVU0VfUkVTVE9SRUQQAxIRCg1DQVVTRV9ERUxFVEVEEAQqLgoFTW92ZXMSEQoNTU9WRVNfRk9SV0FSRBAAEhIKDk1PVkVTX0FOWVdIRVJFEAFiBnByb3RvMw");
 
 /**
  * Nothing more to say.
@@ -87,6 +87,132 @@ export const WorkspaceSchema: GenMessage<Workspace> = /*@__PURE__*/
   messageDesc(file_urd_repo_v1_types, 2);
 
 /**
+ * A workspace with what a reader is shown of it.
+ *
+ * @generated from message urd.repo.v1.WorkspaceInfo
+ */
+export type WorkspaceInfo = Message<"urd.repo.v1.WorkspaceInfo"> & {
+  /**
+   * The changeset it is at; absent in a repository without history.
+   *
+   * @generated from field: optional bytes head = 1;
+   */
+  head?: Uint8Array | undefined;
+
+  /**
+   * The version of its key in the metadata store.
+   *
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+
+  /**
+   * Who owns it; absent for a workspace of no owner.
+   *
+   * @generated from field: optional string owner = 3;
+   */
+  owner?: string | undefined;
+
+  /**
+   * Where its work started; absent if it has no base.
+   *
+   * @generated from field: optional bytes base = 4;
+   */
+  base?: Uint8Array | undefined;
+
+  /**
+   * When it was made, in milliseconds since the Unix epoch; absent if not known.
+   *
+   * @generated from field: optional int64 made = 5;
+   */
+  made?: bigint | undefined;
+
+  /**
+   * When its head last moved, in milliseconds since the Unix epoch; absent if not known.
+   *
+   * @generated from field: optional int64 moved = 6;
+   */
+  moved?: bigint | undefined;
+};
+
+/**
+ * Describes the message urd.repo.v1.WorkspaceInfo.
+ * Use `create(WorkspaceInfoSchema)` to create a new message.
+ */
+export const WorkspaceInfoSchema: GenMessage<WorkspaceInfo> = /*@__PURE__*/
+  messageDesc(file_urd_repo_v1_types, 3);
+
+/**
+ * One version of a workspace, as its log keeps it: the move that made it.
+ *
+ * @generated from message urd.repo.v1.WorkspaceMove
+ */
+export type WorkspaceMove = Message<"urd.repo.v1.WorkspaceMove"> & {
+  /**
+   * The version.
+   *
+   * @generated from field: uint64 version = 1;
+   */
+  version: bigint;
+
+  /**
+   * The head before the move; absent when there was none.
+   *
+   * @generated from field: optional bytes before = 2;
+   */
+  before?: Uint8Array | undefined;
+
+  /**
+   * The head after the move; absent when there is none.
+   *
+   * @generated from field: optional bytes after = 3;
+   */
+  after?: Uint8Array | undefined;
+
+  /**
+   * When it moved, in milliseconds since the Unix epoch.
+   *
+   * @generated from field: int64 millis = 4;
+   */
+  millis: bigint;
+
+  /**
+   * Why it moved.
+   *
+   * @generated from field: urd.repo.v1.Cause cause = 5;
+   */
+  cause: Cause;
+
+  /**
+   * Who moved it; absent when no one is known.
+   *
+   * @generated from field: optional string by = 6;
+   */
+  by?: string | undefined;
+
+  /**
+   * The version before the move; absent for the first entry, or one that does not say.
+   *
+   * @generated from field: optional uint64 previous = 7;
+   */
+  previous?: bigint | undefined;
+
+  /**
+   * For a restore, the version whose head it put back.
+   *
+   * @generated from field: optional uint64 restored = 8;
+   */
+  restored?: bigint | undefined;
+};
+
+/**
+ * Describes the message urd.repo.v1.WorkspaceMove.
+ * Use `create(WorkspaceMoveSchema)` to create a new message.
+ */
+export const WorkspaceMoveSchema: GenMessage<WorkspaceMove> = /*@__PURE__*/
+  messageDesc(file_urd_repo_v1_types, 4);
+
+/**
  * The rules of a ref, set when it is made.
  *
  * @generated from message urd.repo.v1.RefRules
@@ -105,7 +231,7 @@ export type RefRules = Message<"urd.repo.v1.RefRules"> & {
  * Use `create(RefRulesSchema)` to create a new message.
  */
 export const RefRulesSchema: GenMessage<RefRules> = /*@__PURE__*/
-  messageDesc(file_urd_repo_v1_types, 3);
+  messageDesc(file_urd_repo_v1_types, 5);
 
 /**
  * A ref: its head, its rules, and its version.
@@ -140,7 +266,55 @@ export type Ref = Message<"urd.repo.v1.Ref"> & {
  * Use `create(RefSchema)` to create a new message.
  */
 export const RefSchema: GenMessage<Ref> = /*@__PURE__*/
-  messageDesc(file_urd_repo_v1_types, 4);
+  messageDesc(file_urd_repo_v1_types, 6);
+
+/**
+ * Why the head of a workspace moved.
+ *
+ * @generated from enum urd.repo.v1.Cause
+ */
+export enum Cause {
+  /**
+   * Not given: never sent.
+   *
+   * @generated from enum value: CAUSE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The workspace was made.
+   *
+   * @generated from enum value: CAUSE_MADE = 1;
+   */
+  MADE = 1,
+
+  /**
+   * Changesets were created on it.
+   *
+   * @generated from enum value: CAUSE_CREATED = 2;
+   */
+  CREATED = 2,
+
+  /**
+   * Its head was put back to that of a version of its log.
+   *
+   * @generated from enum value: CAUSE_RESTORED = 3;
+   */
+  RESTORED = 3,
+
+  /**
+   * The workspace was deleted.
+   *
+   * @generated from enum value: CAUSE_DELETED = 4;
+   */
+  DELETED = 4,
+}
+
+/**
+ * Describes the enum urd.repo.v1.Cause.
+ */
+export const CauseSchema: GenEnum<Cause> = /*@__PURE__*/
+  enumDesc(file_urd_repo_v1_types, 0);
 
 /**
  * How a ref moves.
@@ -167,5 +341,5 @@ export enum Moves {
  * Describes the enum urd.repo.v1.Moves.
  */
 export const MovesSchema: GenEnum<Moves> = /*@__PURE__*/
-  enumDesc(file_urd_repo_v1_types, 0);
+  enumDesc(file_urd_repo_v1_types, 1);
 
