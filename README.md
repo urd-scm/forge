@@ -17,6 +17,10 @@ Work in progress: the forge reads repositories, it does not change them yet.
 - the history from a revision, of the whole repository or of a path, a page at a time;
 - a changeset: its author, time, message and parents, and its changes file by file;
 - the refs and the tags;
+- the regions of a repository, folders whose files only their readers read: a file of a region
+  the forge's token does not read is named, with its size and id, and not shown, its raw bytes
+  are refused (403), and a diff says it is in a restricted region; the region's folder is
+  marked in its listing. A region the token reads is shown as any other folder;
 - a revision picker that takes a ref, a tag, the start of an id or an imported commit's id
   (`git#1a2b3c4`).
 
@@ -38,8 +42,9 @@ of [urd-scm/urd](https://github.com/urd-scm/urd):
 cargo build --release -p urdd -p urd-cli --manifest-path ../urd/Cargo.toml --target-dir .urd-target
 ```
 
-Then install, make the fixture (a data folder of `urdd` with three repositories, and a read
-token minted on its key), and serve it:
+Then install, make the fixture (a data folder of `urdd` with four repositories, and a read
+token minted on its key), and serve it. Making it runs `urdd` for a moment, on port 7790, to
+write the repository with regions through it:
 
 ```sh
 npm ci
@@ -92,7 +97,9 @@ a built forge and a real `urdd` (Playwright starts both; `URD_BIN` names the fol
 binaries). The fixture holds hostile content on purpose: HTML and scripts in Markdown, in file
 names and in messages, binary and large files, a merge, a ref and a tag of the same name. The
 tests follow links, check that nothing hostile runs, and that the forge's token is in no
-response.
+response. Its repository `regions` has two regions, `secret`, which the forge's user does not
+read, and `shared`, which it reads: the tests check that the pages, diffs and raw answers of
+`secret` hold none of its contents, and that `shared` is shown as any folder.
 
 CI runs both, against an `urdd` built from the commit of Urd the client is generated from.
 
