@@ -53,9 +53,9 @@ describe('the region a user does not read', () => {
 		expect(unreadRegion(regions, 'forge', 'README.md')).toBeNull();
 	});
 
-	it('is the outermost region for a caller the server knows no user for', () => {
-		expect(unreadRegion(regions, null, 'people/pay/2026.csv')?.id).toBe('hr');
-		expect(unreadRegion(regions, null, 'README.md')).toBeNull();
+	it('is none for a caller the server knows no user for, which it does not check', () => {
+		expect(unreadRegion(regions, null, 'people/pay/2026.csv')).toBeNull();
+		expect(regionMark(regions, null, 'vault')).toBeNull();
 	});
 });
 

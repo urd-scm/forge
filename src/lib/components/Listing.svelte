@@ -45,6 +45,9 @@
 					<a href={href({ repo, view: entry.kind === 'dir' ? 'tree' : 'blob', rev, path: target })}>
 						<Icon kind={entry.kind} /><span>{entry.name}</span>
 					</a>
+					{#if entry.restricted !== null}
+						<span class="muted">restricted region {entry.restricted}</span>
+					{/if}
 				</td>
 				<td class="contents">{contents(entry)}</td>
 				<td class="size">{formatBytes(entry.size)}</td>

@@ -12,6 +12,7 @@ import { changeLabel, isPageOmission, nextDiffAfter, numberLines, omittedText } 
 import { formatBytes, formatCount, isFullId, plural, summary } from '../format';
 import { fromHex, toHex } from '../hex';
 import { imageType, languageOf } from '../language';
+import { namespaceOf, regionMark, restrictedFile, unreadRegion, type RegionView } from '../regions';
 import {
 	baseName,
 	href,
@@ -49,7 +50,7 @@ import {
 } from '../gen/urd/view/v1/view_pb.js';
 import { highlightCached, escapeHtml, plainLines, MAX_HIGHLIGHT_LINES } from './highlight';
 import { renderMarkdown } from './markdown';
-import { clients, failure, type Clients } from './urd';
+import { callerOf, clients, deniedRegion, failure, regionsOf, type Clients } from './urd';
 
 /** The most entries of a directory on one page. */
 export const LISTING_PAGE = 1000;
@@ -126,14 +127,50 @@ function fileKind(kind: FileKind): EntryKind {
 	}
 }
 
-function entryView(entry: Entry): EntryView {
+/** What the forge knows of the regions of a listing: their map, and who reads as the forge. */
+interface Access {
+	regions: RegionView[];
+	user: string | null;
+}
+
+/**
+ * The regions of a repository, and the user the server takes the forge for when there are
+ * any: a repository without regions costs one call more than before them.
+ */
+async function accessOf(c: Clients): Promise<Access> {
+	const regions = await regionsOf(c);
+	return { regions, user: regions.length > 0 ? await callerOf(c) : null };
+}
+
+function entryView(entry: Entry, dir: string, access: Access): EntryView {
+	const kind = entryKind(entry.kind);
 	return {
 		name: entry.name,
-		kind: entryKind(entry.kind),
+		kind,
 		size: Number(entry.size),
 		files: Number(entry.files),
-		dirs: Number(entry.dirs)
+		dirs: Number(entry.dirs),
+		restricted:
+			kind === 'dir' ? regionMark(access.regions, access.user, joinPath(dir, entry.name)) : null
 	};
+}
+
+/** The contents of a file, read in the namespace of its region; a denied read throws. */
+async function contentsOf(
+	c: Clients,
+	id: Uint8Array,
+	region: string | null
+): Promise<Uint8Array | undefined> {
+	const answer = await c.repo.readContent({ id, region: region ?? undefined });
+	return answer.content;
+}
+
+/**
+ * Asks the server whether the forge reads the contents `id` in the namespace of `region`,
+ * without reading them: a denied read throws. Nothing to ask for the public namespace.
+ */
+async function mayRead(c: Clients, id: Uint8Array, region: string | null): Promise<void> {
+	if (region !== null) await c.repo.hasContents({ ids: [id], region });
 }
 
 /** What a revision that names no changeset means, for a person. */
@@ -242,7 +279,8 @@ async function readme(
 	repo: string,
 	rev: string,
 	dir: string,
-	entries: Entry[]
+	entries: Entry[],
+	regions: RegionView[]
 ): Promise<ReadmeView | null> {
 	const files = entries.filter(
 		(e) => e.kind !== ProtoEntryKind.DIR && /^readme(\.|$)/i.test(e.name)
@@ -254,10 +292,17 @@ async function readme(
 	if (!entry || entry.kind === ProtoEntryKind.SYMLINK || entry.size > BigInt(README_BYTES)) {
 		return null;
 	}
-	const answer = await c.repo.readContent({ id: entry.id });
-	if (answer.content === undefined || isBinary(answer.content)) return null;
-	const { text } = decodeText(answer.content);
 	const path = joinPath(dir, entry.name);
+	let content: Uint8Array | undefined;
+	try {
+		content = await contentsOf(c, entry.id, namespaceOf(regions, path));
+	} catch (thrown) {
+		// The README of a folder the forge does not read is not shown.
+		if (deniedRegion(thrown) !== null) return null;
+		throw thrown;
+	}
+	if (content === undefined || isBinary(content)) return null;
+	const { text } = decodeText(content);
 	if (/\.(md|markdown)$/i.test(entry.name)) {
 		return { path, html: renderMarkdown(text, { repo, rev, dir }), markdown: true };
 	}
@@ -281,12 +326,13 @@ export async function home(repo: string) {
 			return { kind: 'home' as const, repo, empty: true as const };
 		}
 		const at = bytes(start.id);
-		const [listing, history, refs, tags, changeset] = await Promise.all([
+		const [listing, history, refs, tags, changeset, access] = await Promise.all([
 			c.repo.listDir({ at, limit: BigInt(LISTING_PAGE) }),
 			c.view.history({ include: [at], limit: 8n }),
 			c.repo.refs({ limit: 12n }),
 			c.repo.tagChangesets({ limit: 12n }),
-			readChangeset(c, start.id)
+			readChangeset(c, start.id),
+			accessOf(c)
 		]);
 		const tagged = await taggedNames(
 			c,
@@ -298,9 +344,9 @@ export async function home(repo: string) {
 			repo,
 			empty: false as const,
 			at: { rev: start.rev, changeset } satisfies At,
-			entries: sortEntries(entries.map(entryView)),
+			entries: sortEntries(entries.map((e) => entryView(e, '', access))),
 			more: listing.listing?.more ?? false,
-			readme: await readme(c, repo, start.rev, '', entries),
+			readme: await readme(c, repo, start.rev, '', entries, access.regions),
 			history: history.changesets.map(changesetView),
 			historyMore: history.rest !== undefined,
 			refs: refs.refs.map((r) => ({
@@ -337,7 +383,7 @@ export async function tree(location: PathLocation, after: string | null) {
 	return reading(repo, async () => {
 		const id = await resolve(c, rev, relinkOf(location));
 		const at = bytes(id);
-		const [entry, listing, changeset] = await Promise.all([
+		const [entry, listing, changeset, access] = await Promise.all([
 			path === '' ? Promise.resolve(null) : c.repo.entry({ at, path }),
 			c.repo.listDir({
 				at,
@@ -345,7 +391,8 @@ export async function tree(location: PathLocation, after: string | null) {
 				after: after ?? undefined,
 				limit: BigInt(LISTING_PAGE)
 			}),
-			readChangeset(c, id)
+			readChangeset(c, id),
+			accessOf(c)
 		]);
 		if (entry && !entry.entry) {
 			error(404, { message: `There is no ${path} at ${rev}.` });
@@ -354,12 +401,15 @@ export async function tree(location: PathLocation, after: string | null) {
 			redirect(307, href({ ...location, view: 'blob' }));
 		}
 		const entries = listing.listing?.entries ?? [];
+		const unread = unreadRegion(access.regions, access.user, path);
 		return {
 			kind: 'tree' as const,
 			repo,
 			at: { rev, changeset } satisfies At,
 			path,
-			entries: sortEntries(entries.map(entryView)),
+			// The region the folder is in that the forge does not read; null if it reads it.
+			restricted: unread ? { region: unread.id, folder: unread.folder } : null,
+			entries: sortEntries(entries.map((e) => entryView(e, path, access))),
 			more: listing.listing?.more ?? false,
 			next: listing.listing?.more ? (entries[entries.length - 1]?.name ?? null) : null,
 			after,
@@ -370,7 +420,7 @@ export async function tree(location: PathLocation, after: string | null) {
 						dirs: Number(entry.entry.dirs)
 					}
 				: null,
-			readme: after === null ? await readme(c, repo, rev, path, entries) : null
+			readme: after === null ? await readme(c, repo, rev, path, entries, access.regions) : null
 		};
 	});
 }
@@ -382,41 +432,74 @@ export async function blob(location: PathLocation) {
 	return reading(repo, async () => {
 		const id = await resolve(c, rev, relinkOf(location));
 		const at = bytes(id);
-		const [entry, changeset] = await Promise.all([
+		const [entry, changeset, regions] = await Promise.all([
 			c.repo.entry({ at, path }),
-			readChangeset(c, id)
+			readChangeset(c, id),
+			regionsOf(c)
 		]);
 		if (!entry.entry) error(404, { message: `There is no ${path} at ${rev}.` });
 		if (entry.entry.kind === ProtoEntryKind.DIR) redirect(307, href({ ...location, view: 'tree' }));
-		const file = await fileView(c, path, entry.entry);
+		const file = await fileView(c, path, entry.entry, regions);
 		return { kind: 'blob' as const, repo, at: { rev, changeset } satisfies At, path, file };
 	});
 }
 
-async function fileView(c: Clients, path: string, entry: Entry): Promise<FileView> {
+/**
+ * A file as its page shows it. A file in a region the forge does not read is shown as
+ * restricted, from the server's denial: its path, size and id, and no bytes.
+ */
+async function fileView(
+	c: Clients,
+	path: string,
+	entry: Entry,
+	regions: RegionView[]
+): Promise<FileView> {
 	const base = {
 		path,
 		kind: entryKind(entry.kind),
 		size: Number(entry.size),
 		content: toHex(entry.id)
 	};
+	try {
+		return await shownFile(c, base, entry, namespaceOf(regions, path));
+	} catch (thrown) {
+		const denied = deniedRegion(thrown);
+		if (denied === null) throw thrown;
+		return restrictedFile(base, denied, regions);
+	}
+}
+
+/** A file as its page shows it, its contents read in the namespace of `region`. */
+async function shownFile(
+	c: Clients,
+	base: Omit<FileView, 'display'>,
+	entry: Entry,
+	region: string | null
+): Promise<FileView> {
+	const { path } = base;
 	const image = imageType(path);
 	if (entry.kind !== ProtoEntryKind.SYMLINK && image && entry.size <= BigInt(SHOW_BYTES)) {
+		// The page shows the image from the raw view: whether the forge reads it is asked here.
+		await mayRead(c, entry.id, region);
 		return { ...base, display: { kind: 'image', type: image } };
 	}
 	if (entry.size > BigInt(SHOW_BYTES)) {
+		await mayRead(c, entry.id, region);
 		return { ...base, display: { kind: 'large', limit: SHOW_BYTES } };
 	}
-	if (entry.size === 0n) return { ...base, display: { kind: 'empty' } };
-	const answer = await c.repo.readContent({ id: entry.id });
-	if (answer.content === undefined) {
+	if (entry.size === 0n) {
+		await mayRead(c, entry.id, region);
+		return { ...base, display: { kind: 'empty' } };
+	}
+	const content = await contentsOf(c, entry.id, region);
+	if (content === undefined) {
 		error(500, { message: `The repository lacks the contents of ${path}.` });
 	}
 	if (entry.kind === ProtoEntryKind.SYMLINK) {
-		return { ...base, display: { kind: 'link', target: decodeText(answer.content).text } };
+		return { ...base, display: { kind: 'link', target: decodeText(content).text } };
 	}
-	if (isBinary(answer.content)) return { ...base, display: { kind: 'binary' } };
-	const { text, utf8 } = decodeText(answer.content);
+	if (isBinary(content)) return { ...base, display: { kind: 'binary' } };
+	const { text, utf8 } = decodeText(content);
 	const { lines, finalNewline } = splitLines(text);
 	const language = lines.length <= MAX_HIGHLIGHT_LINES ? languageOf(path) : null;
 	return {
@@ -437,21 +520,27 @@ export async function raw(location: PathLocation) {
 	const c = clients(repo);
 	return reading(repo, async () => {
 		const id = await resolve(c, rev, relinkOf(location));
-		const entry = await c.repo.entry({ at: bytes(id), path });
+		const [entry, regions] = await Promise.all([
+			c.repo.entry({ at: bytes(id), path }),
+			regionsOf(c)
+		]);
 		if (!entry.entry || entry.entry.kind === ProtoEntryKind.DIR) {
 			error(404, { message: `There is no file ${path} at ${rev}.` });
 		}
+		// A file of a region the forge does not read is refused (403) before anything else.
+		const region = namespaceOf(regions, path);
+		await mayRead(c, entry.entry.id, region);
 		if (entry.entry.size > BigInt(RAW_BYTES)) {
 			error(413, {
 				message: `${path} is ${formatBytes(entry.entry.size)}: the forge serves files up to ${formatBytes(RAW_BYTES)}.`
 			});
 		}
-		const answer = await c.repo.readContent({ id: entry.entry.id });
-		if (answer.content === undefined) {
+		const content = await contentsOf(c, entry.entry.id, region);
+		if (content === undefined) {
 			error(500, { message: `The repository lacks the contents of ${path}.` });
 		}
 		return {
-			content: answer.content,
+			content,
 			id: toHex(entry.entry.id),
 			kind: entryKind(entry.entry.kind),
 			immutable: isFullId(rev)

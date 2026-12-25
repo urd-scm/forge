@@ -53,7 +53,7 @@
 			{/if}
 		</p>
 		<p class="links">
-			<a href={rawLink}>Raw</a>
+			{#if display.kind !== 'restricted'}<a href={rawLink}>Raw</a>{/if}
 			<a href={href({ ...location, view: 'log' })}>History</a>
 		</p>
 	</header>
@@ -75,6 +75,17 @@
 						display.limit
 					)}.
 					<a href={rawLink}>Its raw bytes</a>.
+				</p>
+			{:else if display.kind === 'restricted'}
+				<p>
+					This file is in the restricted region <span class="mono">{display.region}</span>: the
+					forge does not read its contents. Its contents' id is
+					<span class="mono">{file.content}</span>.
+					{#if display.folder !== null}<a
+							href={href({ ...location, view: 'tree', path: display.folder })}
+						>
+							The folder of the region
+						</a>.{/if}
 				</p>
 			{:else if display.kind === 'link'}
 				<p>
