@@ -5,6 +5,7 @@
 		{ "name": "fixture", "description": "Hostile content, binary files, a merge, refs and tags" },
 		{ "name": "team/app", "description": "The same history, under a name with a slash" },
 		{ "name": "empty", "description": "A repository without history" },
+		{ "name": "regions", "description": "A folder the forge reads, and one it does not" },
 		{ "name": "missing", "description": "Listed here, absent from the server" }
 	]
 }
