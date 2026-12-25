@@ -10,7 +10,14 @@ import {
 	Omitted,
 	type FileDiff
 } from './gen/urd/view/v1/view_pb.js';
-import { changeLabel, firstPageOmission, nextDiffAfter, numberLines, omittedText } from './diff';
+import {
+	changeLabel,
+	firstPageOmission,
+	isPageOmission,
+	nextDiffAfter,
+	numberLines,
+	omittedText
+} from './diff';
 
 const line = (
 	kind: LineKind,
@@ -136,6 +143,11 @@ describe('what a diff says of a file', () => {
 		expect(omittedText(Omitted.PAGE_BYTES, limits)).toBe(
 			'Not compared on this page, which read 16 MiB of contents, the most for a page.'
 		);
+	});
+
+	it('says a file in a region the forge does not read is not shown, and is not on another page', () => {
+		expect(omittedText(Omitted.RESTRICTED, limits)).toBe('In a restricted region: not shown.');
+		expect(isPageOmission(Omitted.RESTRICTED)).toBe(false);
 	});
 
 	it('names the change', () => {

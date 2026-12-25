@@ -88,7 +88,15 @@ test('the token the forge reads with is in no page', async ({ page }) => {
 			bodies.push(JSON.stringify(response.headers()) + (await response.text()));
 		}
 	});
-	for (const path of ['/', '/fixture', '/fixture/log/main', '/fixture/refs', '/missing']) {
+	for (const path of [
+		'/',
+		'/fixture',
+		'/fixture/log/main',
+		'/fixture/refs',
+		'/missing',
+		'/regions/tree/main/secret',
+		'/regions/blob/main/secret/key.txt'
+	]) {
 		await page.goto(path);
 	}
 	expect(bodies.length).toBeGreaterThan(4);

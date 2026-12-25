@@ -12,15 +12,28 @@
 // - `fixture`: the history, with hostile contents (HTML and scripts in Markdown, in file
 //   names and in messages), binary and large files, a merge, refs and tags;
 // - `team/app`: the same store under a name with a slash;
-// - `empty`: a repository without history.
+// - `empty`: a repository without history;
+// - `regions`: a history with two regions, written through the server (see below):
+//   `secret`, which the forge's user does not read, and `shared`, which it reads.
 //
 // The binaries come from `URD_BIN` (default `.urd-target/release`). The folder also gets
 // `forge.token`, a read token of the server for every repository, minted on its key, and
 // `forge.config.json`, the forge's configuration for that server, which reads with it.
 
-import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import {
+	chmodSync,
+	closeSync,
+	cpSync,
+	mkdirSync,
+	openSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -338,6 +351,154 @@ for (const name of ['fixture', 'team/app']) {
 }
 execFileSync(urdd, ['repo', 'create', 'empty', '--dir', data], { stdio: 'inherit' });
 
+// ------------------------------------------------------------------------------------------
+// A repository with regions, written through the server.
+//
+// A region is made over a folder no file of the history is in yet, and the contents of its
+// files are put in its namespace before a changeset adds them, by a writer of the region:
+// so this history is written to a served `urdd`, by `ada`, who administers the repository
+// and writes both regions. `secret` is read by ada alone; `shared` by the forge's user too.
+//
+// `urd` does not put contents in a region's namespace yet: they are put there with the
+// server's API (`PutContents` with the region), then `urd commit` makes each changeset,
+// which also puts them in the public namespace. The forge reads each file in the namespace
+// of its region, and is refused there for a region it does not read.
+
+const REGIONS_PEOPLE = [
+	{ id: 'secret', folder: 'secret', read: [], write: ['ada'] },
+	{ id: 'shared', folder: 'shared', read: ['forge'], write: ['ada'] }
+];
+
+execFileSync(urdd, ['repo', 'create', 'regions', '--dir', data], { stdio: 'inherit' });
+const adminToken = execFileSync(
+	urdd,
+	[
+		'token',
+		'mint',
+		'--user',
+		'ada',
+		'--repo',
+		'regions',
+		'--op',
+		'admin',
+		'--ttl',
+		'1h',
+		'--dir',
+		data
+	],
+	{ encoding: 'utf8' }
+).trim();
+
+/** Runs `then` while `urdd` serves the data folder, its log in `urdd.log`, then stops it. */
+async function serving(then) {
+	const log = openSync(join(out, 'urdd.log'), 'w');
+	const server = spawn(urdd, ['serve', data], { stdio: ['ignore', log, log] });
+	const exited = once(server, 'exit');
+	try {
+		for (let tries = 0; ; tries++) {
+			if (server.exitCode !== null) throw new Error(`urdd stopped: see ${out}/urdd.log`);
+			const up = await fetch(`http://127.0.0.1:${port}/healthz`).catch(() => null);
+			if (up?.ok) break;
+			if (tries > 200) throw new Error(`urdd did not answer in 10 s: see ${out}/urdd.log`);
+			await sleep(50);
+		}
+		await then();
+	} finally {
+		if (server.exitCode === null && server.signalCode === null) server.kill('SIGTERM');
+		await exited;
+		closeSync(log);
+	}
+}
+
+const regionsWork = join(out, 'regions-work');
+const urdConfig = join(out, 'urd.toml');
+writeFileSync(urdConfig, '');
+const urdEnv = {
+	...process.env,
+	URD_CONFIG: urdConfig,
+	URD_NODE: 'off',
+	URD_TOKEN: adminToken,
+	URD_USER_NAME: 'Ada Writer',
+	URD_USER_EMAIL: 'ada@example.com'
+};
+
+function urdIn(cwd, ...args) {
+	execFileSync(urd, args, { cwd, env: urdEnv, stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+function writeIn(dir, path, contents) {
+	const file = join(dir, path);
+	mkdirSync(dirname(file), { recursive: true });
+	writeFileSync(file, contents);
+}
+
+/** Puts the contents of files in the namespace of `region`, as their writer. */
+async function putInRegion(region, contents) {
+	const answer = await fetch(`http://127.0.0.1:${port}/regions/urd.repo.v1.Repo/PutContents`, {
+		method: 'POST',
+		headers: {
+			authorization: `Bearer ${adminToken}`,
+			'content-type': 'application/json',
+			'connect-protocol-version': '1'
+		},
+		body: JSON.stringify({
+			contents: contents.map((c) => Buffer.from(c).toString('base64')),
+			region
+		})
+	});
+	if (!answer.ok) throw new Error(`put in ${region}: ${answer.status} ${await answer.text()}`);
+}
+
+/** Writes `files` in the working copy, their contents put in their region first, and commits. */
+async function commitRegions(message, files) {
+	for (const { id, folder } of REGIONS_PEOPLE) {
+		const inside = Object.entries(files)
+			.filter(([path]) => path.startsWith(folder + '/'))
+			.map(([, contents]) => contents);
+		if (inside.length > 0) await putInRegion(id, inside);
+	}
+	for (const [path, contents] of Object.entries(files)) writeIn(regionsWork, path, contents);
+	urdIn(regionsWork, 'commit', '-m', message);
+}
+
+await serving(async () => {
+	urdIn(
+		out,
+		'clone',
+		'--materialized',
+		`http://127.0.0.1:${port}/regions`,
+		regionsWork,
+		'--ref',
+		'main'
+	);
+	await commitRegions('Start a repository with regions', {
+		'README.md':
+			'# Regions\n\nTwo folders are regions: `secret`, which the forge does not read, and `shared`, which it reads.\n',
+		'notes.txt': 'Public notes.\n'
+	});
+	for (const { id, folder, read, write } of REGIONS_PEOPLE) {
+		const people = [
+			...(read.length > 0 ? ['--read', read.join(',')] : []),
+			'--write',
+			write.join(',')
+		];
+		urdIn(regionsWork, 'region', 'set', id, '--folder', folder, ...people);
+	}
+	await commitRegions('Add the files of both regions', {
+		'secret/README.md': '# Secret\n\nSECRET-README: the forge never renders this.\n',
+		'secret/key.txt': 'SECRET-KEY-1: the forge never shows this.\n',
+		'secret/logo.png': png(),
+		'shared/README.md': '# Shared\n\nThe forge reads this folder.\n',
+		'shared/notes.md': '# Shared notes\n\nSHARED-NOTES: the forge shows these.\n'
+	});
+	await commitRegions('Change a public file and a file of each region', {
+		'notes.txt': 'Public notes.\nPUBLIC-CHANGE: more of them.\n',
+		'secret/key.txt': 'SECRET-KEY-2: the forge never shows this either.\n',
+		'shared/notes.md':
+			'# Shared notes\n\nSHARED-NOTES: the forge shows these.\nSHARED-CHANGE: and this line.\n'
+	});
+});
+
 const token = execFileSync(
 	urdd,
 	[
@@ -367,7 +528,8 @@ writeFileSync(
 			repositories: [
 				{ name: 'fixture', description: 'Hostile content, binary files, a merge, refs and tags' },
 				{ name: 'team/app', description: 'The same history, under a name with a slash' },
-				{ name: 'empty', description: 'A repository without history' }
+				{ name: 'empty', description: 'A repository without history' },
+				{ name: 'regions', description: 'A folder the forge reads, and one it does not' }
 			]
 		},
 		null,

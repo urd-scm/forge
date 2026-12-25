@@ -8,7 +8,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
+import { RepoErrorSchema } from '../gen/urd/repo/v1/error_pb.js';
 
 // A server that records what each call sends, and answers every call with an error: the
 // forge's clients are tested against what they put on the wire.
@@ -29,8 +31,10 @@ beforeAll(async () => {
 		request.on('data', (chunk: Buffer) => chunks.push(chunk));
 		request.on('end', () => {
 			seen.push({ path: request.url, headers: request.headers, body: Buffer.concat(chunks) });
+			// The repository `old` is served by a server older than regions.
+			const code = request.url.startsWith('/old/') ? 'unimplemented' : 'not_found';
 			response.writeHead(404, { 'content-type': 'application/json' });
-			response.end(JSON.stringify({ code: 'not_found', message: 'nothing here' }));
+			response.end(JSON.stringify({ code, message: 'nothing here' }));
 		});
 	});
 	server.on('session', (session) => sessions.push(session));
@@ -82,6 +86,52 @@ describe('clients', () => {
 		const { clients } = await import('./urd');
 		expect(clients('team/app')).toBe(clients('team/app'));
 	});
+
+	it('read the map of the regions and who the server takes the forge for', async () => {
+		seen = [];
+		const { callerOf, clients, regionsOf } = await import('./urd');
+		const c = clients('team/app');
+		// A repository the server lacks is still not found.
+		await expect(regionsOf(c)).rejects.toMatchObject({ code: Code.NotFound });
+		await expect(callerOf(c)).rejects.toMatchObject({ code: Code.NotFound });
+		expect(seen.map((call) => call.path)).toEqual([
+			'/team/app/urd.regions.v1.Regions/List',
+			'/team/app/urd.repo.v1.Repo/Caller'
+		]);
+	});
+
+	it('take a server older than regions for one with no region and no user', async () => {
+		const { callerOf, clients, regionsOf } = await import('./urd');
+		const c = clients('old');
+		expect(await regionsOf(c)).toEqual([]);
+		expect(await callerOf(c)).toBeNull();
+	});
+});
+
+/** A read the server denies: the forge's user does not read the region `region`. */
+function denial(region: string): ConnectError {
+	return new ConnectError('not a reader', Code.PermissionDenied, undefined, [
+		{
+			desc: RepoErrorSchema,
+			value: create(RepoErrorSchema, {
+				error: { case: 'refused', value: { refusal: { case: 'notReader', value: region } } }
+			})
+		}
+	]);
+}
+
+describe('deniedRegion', () => {
+	it('names the region of a read the server denies', async () => {
+		const { deniedRegion } = await import('./urd');
+		expect(deniedRegion(denial('vault'))).toBe('vault');
+	});
+
+	it('names none for another failure, a refused token included', async () => {
+		const { deniedRegion } = await import('./urd');
+		expect(deniedRegion(new ConnectError('no', Code.PermissionDenied))).toBeNull();
+		expect(deniedRegion(new ConnectError('no', Code.NotFound))).toBeNull();
+		expect(deniedRegion(new Error('boom'))).toBeNull();
+	});
 });
 
 describe('failure', () => {
@@ -91,6 +141,14 @@ describe('failure', () => {
 		expect(result).toEqual({
 			status: 404,
 			message: 'The server has no repository named team/app.'
+		});
+	});
+
+	it('refuses the contents of a region the forge does not read, and names it', async () => {
+		const { failure } = await import('./urd');
+		expect(failure(denial('vault'), 'team/app')).toEqual({
+			status: 403,
+			message: 'This is in the restricted region vault, whose contents the forge does not read.'
 		});
 	});
 
